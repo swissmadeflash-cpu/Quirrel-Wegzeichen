@@ -1,0 +1,31 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.join(__dirname,'../dist');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const last=Array.from(html.matchAll(/<script src="([^"?]+)(?:\?[^\"]*)?"\s*><\/script>/g)).map(m=>m[1]).at(-1);
+assert.equal(last,'asset-overrides.js','Illustrated assets must override all older canvas drawings');
+assert(html.includes('asset-overrides.js?v=41'));
+assert(html.includes('style.css?v=41'));
+for(const name of ['stone','mushroom','flower','bell','lever']){
+ const file=path.join(root,'assets',`item_${name}.png`);
+ assert(fs.statSync(file).size>10_000,`Art missing: ${file}`);
+}
+const override=fs.readFileSync(path.join(root,'asset-overrides.js'),'utf8');
+assert(override.includes('drawObject=function(o)'));
+assert(override.includes('ctx.drawImage(image,x-w/2,y-h,w,h)'));
+assert(override.includes('config.front'));
+assert(override.includes('ctx.shadowBlur=10'));
+const css=fs.readFileSync(path.join(root,'style.css'),'utf8');
+assert(css.includes('#prompt,#toast'));
+assert(css.includes('#prompt{bottom:7.1%'));
+assert(css.includes('background:transparent!important')); 
+const visuals=fs.readFileSync(path.join(root,'visuals.js'),'utf8');
+assert(!visuals.includes('artCamera+=(target-artCamera)'), 'Cave camera parallax must be gone');
+assert(!visuals.includes('artCamera*.45'));
+const wastes=fs.readFileSync(path.join(root,'wastes.js'),'utf8');
+assert(!wastes.includes('far=cam*22'));
+assert(!wastes.includes('near=cam*68'));
+assert(wastes.includes('const cam=0;'));
+console.log('PASS: V41 foreground sprites, clean prompt/status text, disabled parallax across zones.');
